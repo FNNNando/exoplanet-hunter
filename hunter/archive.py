@@ -36,3 +36,24 @@ async def fetch_planets(limit: int = 20):
 
         # Turn NASA's JSON text into a Python list of dictionaries.
         return response.json()
+
+# NOTES TO SELF: this one is for the graph. Unlike fetch_planets, it grabs
+# ALL the planets (not just a few), but only the 3 columns I need.
+# The "where" part keeps only planets that have BOTH a radius and a period
+# bigger than 0. That throws out the planets with missing (null) values,
+# and the graph needs positive numbers anyway because the axes are log scale.
+async def fetch_plot_points():
+    query = (
+        "select pl_name, pl_rade, pl_orbper from pscomppars "
+        "where pl_rade > 0 and pl_orbper > 0"
+    )
+    params = {"query": query, "format": "json"}
+
+    # Timeout is 60 seconds this time because thousands of rows is a bigger
+    # download than the 20 planets before.
+    async with httpx.AsyncClient(timeout=60) as client:
+        response = await client.get(NASA_URL, params=params)
+        response.raise_for_status()
+        return response.json()
+
+        
