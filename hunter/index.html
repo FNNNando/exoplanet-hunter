@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- NOTE TO SE this line makes the page fit properly on a phone screen. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exoplanet Hunter</title>
+  <style>
+    /* All the styling lives in here so the whole page is one file. */
+
+    /* Lets the browser pick light or dark colors to match the visitor's settings. */
+    :root { color-scheme: light dark; }
+
+    /* Keeps the text in a readable column in the middle, not stretched across the screen. */
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 860px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      line-height: 1.5;
+    }
+
+    /* Makes the graph shrink to fit small screens instead of overflowing. */
+    img { max-width: 100%; height: auto; }
+
+    /* If the table is too wide for a phone, it scrolls sideways inside this box. */
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #8884; }
+
+    blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid #8886; }
+
+    /* Slightly faded text for side notes. */
+    .note { opacity: 0.75; }
+  </style>
+</head>
+<body>
+  <h1>Exoplanet Hunter</h1>
+  <p>
+    A small web API that gets confirmed exoplanet data from the NASA Exoplanet
+    Archive, remembers the answers so repeat requests are fast, and draws a plot
+    of the whole planet population.
+  </p>
+  <p class="note">
+    This runs on a free server that goes to sleep when nobody is visiting, so the
+    first load can take about a minute.
+  </p>
+
+  <h2>Try it</h2>
+  <p>Pick how many planets to show (1 to 100):</p>
+  <input id="limit-box" type="number" min="1" max="100" value="10">
+  <button id="load-button">Show planets</button>
+  <p id="status-line" class="note"></p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Planet</th>
+          <th>Host star</th>
+          <th>Radius (Earth radii)</th>
+          <th>Orbital period (days)</th>
+        </tr>
+      </thead>
+      <tbody id="planet-rows"></tbody>
+    </table>
+  </div>
+
+  <h2>Radius vs. orbital period</h2>
+  <!-- NOTE TO SELF: this picture comes straight from my own /plots/period-radius address. -->
+  <img src="/plots/period-radius"
+       alt="Scatter plot of planet radius versus orbital period on log axes, one dot per confirmed planet, with Earth and Jupiter marked">
+  <p class="note">
+    Each dot is one confirmed planet. The nearly empty area at the bottom right
+    is mostly a detection bias: small planets on long orbits are very hard to
+    find, not rare.
+  </p>
+
+  <h2>More</h2>
+  <ul>
+    <li><a href="/docs">Interactive API docs</a></li>
+    <li><a href="/planets?limit=5">Raw JSON: /planets?limit=5</a></li>
+    <li><a href="https://github.com/FNNNando/exoplanet-hunter">Source code on GitHub</a></li>
+  </ul>
+
+  <h2>Acknowledgments</h2>
+  <blockquote>This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.</blockquote>
+  <p class="note">Data: NASA Exoplanet Archive, Planetary Systems Composite Parameters table.</p>
+  <blockquote>"https://iopscience.iop.org/article/10.3847/PSJ/ade3c2" - Christiansen et al. (2025), Planetary Science Journal<blockquote>
+
+  <script>
+    // this is the only JavaScript on the page. It runs in the
+    // visitor's browser. When they click the button it asks MY server for
+    // /planets and fills the table with whatever comes back.
+
+    // Grab the page elements I need to read from or change, using their ids.
+    const limitBox = document.getElementById("limit-box");
+    const loadButton = document.getElementById("load-button");
+    const statusLine = document.getElementById("status-line");
+    const planetRows = document.getElementById("planet-rows");
+
+    // NASA sends null when a value was never measured. This shows the word
+    // "unknown" instead of the word "null".
+    function showValue(value) {
+      return value === null || value === undefined ? "unknown" : value;
+    }
+
+    async function loadPlanets() {
+      statusLine.textContent = "Loading...";
+      planetRows.innerHTML = ""; // wipe the old rows first
+
+      try {
+        // fetch() sends a request to my server, like typing the address in the
+        // browser. "await" pauses here until the answer comes back.
+        const response = await fetch("/planets?limit=" + encodeURIComponent(limitBox.value));
+
+        // Anything other than a success (like a 422 for a bad number, or a
+        // 502 if NASA is down) ends up here with a friendly message.
+        if (!response.ok) {
+          statusLine.textContent = response.status === 422
+            ? "Pick a number from 1 to 100."
+            : "The server had a problem (error " + response.status + "). Try again in a bit.";
+          return;
+        }
+
+        const data = await response.json();
+
+        // Build one table row per planet. I use textContent (not innerHTML) so
+        // the text is always treated as plain text and can never turn into
+        // HTML code.
+        for (const planet of data.planets) {
+          const row = document.createElement("tr");
+          const cells = [planet.pl_name, planet.hostname, planet.pl_rade, planet.pl_orbper];
+          for (const value of cells) {
+            const cell = document.createElement("td");
+            cell.textContent = showValue(value);
+            row.appendChild(cell);
+          }
+          planetRows.appendChild(row);
+        }
+
+        // The server tells me if this came from its cache and how long it took.
+        statusLine.textContent = "Showing " + data.count + " planets ("
+          + (data.from_cache ? "from the cache" : "fresh from NASA")
+          + ", " + data.took_ms + " ms on the server).";
+      } catch (error) {
+        // This happens if the server can't be reached at all.
+        statusLine.textContent = "Couldn't reach the server. If it was asleep, wait a minute and try again.";
+      }
+    }
+
+    // Run it when the button is clicked, and once when the page opens so the
+    // table isn't empty at first.
+    loadButton.addEventListener("click", loadPlanets);
+    loadPlanets();
+  </script>
+</body>
+</html>

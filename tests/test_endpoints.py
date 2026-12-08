@@ -31,11 +31,19 @@ def make_fake_nasa(planets):
     return fake_fetch_planets, calls
 
 
-def test_home_says_hello():
+def test_home_serves_the_landing_page():
+    # "/" used to return a little JSON hello. Now it should be a real web
+    # page, so I check the content type says HTML and the title is on it.
     response = client.get("/")
     assert response.status_code == 200
-    assert "message" in response.json()
+    assert "text/html" in response.headers["content-type"]
+    assert "Exoplanet Hunter" in response.text
 
+
+def test_landing_page_has_no_leftover_placeholder():
+    # Fails if I forgot to replace the placeholder with NASA's real sentence.
+    response = client.get("/")
+    assert "PASTE-NASA-SENTENCE" not in response.text
 
 def test_second_planets_request_comes_from_cache(monkeypatch):
     fake, calls = make_fake_nasa(FAKE_PLANETS)

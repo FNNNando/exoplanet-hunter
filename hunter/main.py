@@ -1,8 +1,10 @@
 import asyncio
 import time
+from pathlib import Path
 
 # FastAPI is a tool that turns Pythin functions into web addresses
 from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.responses import FileResponse
 import httpx
 
 # "from hunter import cache" loads my cache.py file, so I can call
@@ -16,6 +18,10 @@ from hunter.plots import draw_period_radius_plot
 # 3600 seconds = 1 hour. The planet list barely changes, so that's fine.
 CACHE_SECONDS = 3600
 
+# Where my landing page file lives. __file__ is this main.py, .parent is the
+# hunter folder it sits in, so this finds hunter/index.html no matter where
+# I start the server from (my laptop, Docker, Render).
+LANDING_PAGE = Path(__file__).parent / "index.html"
 
 # This creates the app.
 
@@ -26,8 +32,8 @@ app = FastAPI(title="Exoplanet Hunter")
 
 
 @app.get("/")
-def say_hello():
-    return {"message": "Hello from Exoplanet Hunter! server is up and running."}
+def show_landing_page():
+    return FileResponse(LANDING_PAGE)
 
 
 # This is the /planets page. "limit" comes from the address, like
