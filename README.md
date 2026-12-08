@@ -163,7 +163,7 @@ At the time I ran it, the plot had 6071 planets.
 
 ## Ideas for next steps
 
-A plain-English search feature on top of the same data (not built yet).
+Under construction
 
 ## Acknowledgments
 
